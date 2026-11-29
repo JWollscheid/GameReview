@@ -1,0 +1,470 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wollscheid Family Board Game Review</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f7f5f0;
+      --surface: #ffffff;
+      --text: #1f2421;
+      --muted: #5c6660;
+      --accent: #1e6f5c;
+      --accent-hover: #155344;
+      --border: #e2ddd3;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 1rem;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 1rem;
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.75rem;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin: 1.5rem 0;
+    }
+
+    input[type="search"],
+    select,
+    input[type="text"],
+    textarea {
+      font: inherit;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    input[type="search"] {
+      flex: 1 1 240px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: #e6f2ee;
+      color: var(--accent);
+      margin-bottom: 0.4rem;
+    }
+
+    .card h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.15rem;
+    }
+
+    .meta {
+      font-size: 0.875rem;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.65rem 1rem;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .comments-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 3rem;
+    }
+
+    .comment-form {
+      display: grid;
+      gap: 0.75rem;
+      margin: 1rem 0 1.5rem;
+    }
+
+    .comment-item {
+      border-top: 1px solid var(--border);
+      padding: 0.85rem 0;
+    }
+
+    .comment-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .status-note {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Wollscheid Family Board Game Review</h1>
+      <p class="subtitle">Honest family ratings, play notes, and shared comments across devices</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="controls">
+      <input id="search-input" type="search" placeholder="Search games by title or notes..." />
+      <select id="category-filter" aria-label="Filter by game type">
+        <option value="all">All Types</option>
+        <option value="Board Game">Board Games</option>
+        <option value="Card Game">Card Games</option>
+      </select>
+      <select id="game-select" aria-label="Select game for comments"></select>
+    </div>
+
+    <section id="games-grid" class="grid" aria-label="Game reviews"></section>
+
+    <section id="comments-section" class="comments-panel" aria-label="Shared game comments">
+      <h2 id="comments-heading">Comments</h2>
+      <p id="storage-mode-note" class="status-note"></p>
+
+      <form id="comment-form" class="comment-form">
+        <input id="comment-author" type="text" maxlength="80" placeholder="Your name" required />
+        <textarea id="comment-text" rows="3" maxlength="1500" placeholder="Share your review or family game night thoughts..." required></textarea>
+        <div>
+          <button id="comment-submit" type="submit">Post Shared Comment</button>
+        </div>
+      </form>
+
+      <div id="comment-list"></div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. SUPABASE CONFIGURATION (Replace with your Project URL & Anon/Publishable Key)
+    // =========================================================================
+    const SUPABASE_URL = 'https://finnvsomdckkjwtcohqo.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_qzb3kMK-jfCScOR2RS2BHA_o6eZhMEw';
+
+    const hasSupabaseCredentials =
+      SUPABASE_URL.startsWith('https://') &&
+      !SUPABASE_URL.includes('YOUR_PROJECT_REF') &&
+      Boolean(SUPABASE_ANON_KEY) &&
+      !SUPABASE_ANON_KEY.includes('YOUR_PUBLISHABLE_OR_ANON_KEY');
+
+    const supabaseClient =
+      hasSupabaseCredentials && window.supabase
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
+    // =========================================================================
+    // 2. SAMPLE GAME CATALOG (Expand with your full family game list)
+    // =========================================================================
+    const GAMES = [
+      {
+        id: 'ticket-to-ride',
+        title: 'Ticket to Ride',
+        type: 'Board Game',
+        rating: '4.8 / 5',
+        players: '2–5 players',
+        summary: 'Easy to teach, fast turns, and tense route competition without heavy downtime.'
+      },
+      {
+        id: 'azul',
+        title: 'Azul',
+        type: 'Board Game',
+        rating: '4.7 / 5',
+        players: '2–4 players',
+        summary: 'Tactile tile drafting with clever pattern planning and quick rounds.'
+      },
+      {
+        id: 'scout',
+        title: 'SCOUT',
+        type: 'Card Game',
+        rating: '4.6 / 5',
+        players: '2–5 players',
+        summary: 'Clever ladder card game where you cannot reorder your hand—every play feels sharp.'
+      },
+      {
+        id: 'uno-flip',
+        title: 'UNO Flip',
+        type: 'Card Game',
+        rating: '4.3 / 5',
+        players: '2–10 players',
+        summary: 'High-energy family staple with the Light and Dark side flip mechanic.'
+      }
+    ];
+
+    let activeGameId = GAMES[0].id;
+
+    // =========================================================================
+    // 3. SHARED SUPABASE COMMENT FUNCTIONS (With localStorage fallback)
+    // =========================================================================
+    async function loadSharedComments(gameId) {
+      if (!supabaseClient) {
+        const localStore = JSON.parse(localStorage.getItem('wfbg_comments') || '{}');
+        return localStore[gameId] || [];
+      }
+
+      const { data, error } = await supabaseClient
+        .from('game_comments')
+        .select('id, game_id, author_name, comment_text, created_at')
+        .eq('game_id', String(gameId))
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Failed to load comments from Supabase:', error.message);
+        return [];
+      }
+
+      return (data || []).map((row) => ({
+        id: row.id,
+        author: row.author_name,
+        text: row.comment_text,
+        createdAt: new Date(row.created_at).toLocaleDateString(undefined, {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric'
+        })
+      }));
+    }
+
+    async function saveSharedComment(gameId, authorName, commentText) {
+      const cleanAuthor = authorName.trim().slice(0, 80);
+      const cleanText = commentText.trim().slice(0, 1500);
+
+      if (!cleanAuthor || !cleanText) {
+        throw new Error('Please enter both your name and a comment.');
+      }
+
+      if (!supabaseClient) {
+        const localStore = JSON.parse(localStorage.getItem('wfbg_comments') || '{}');
+        localStore[gameId] = localStore[gameId] || [];
+        const entry = {
+          id: `${Date.now()}`,
+          author: cleanAuthor,
+          text: cleanText,
+          createdAt: new Date().toLocaleDateString(undefined, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+          })
+        };
+        localStore[gameId].unshift(entry);
+        localStorage.setItem('wfbg_comments', JSON.stringify(localStore));
+        return entry;
+      }
+
+      const { data, error } = await supabaseClient
+        .from('game_comments')
+        .insert([
+          {
+            game_id: String(gameId),
+            author_name: cleanAuthor,
+            comment_text: cleanText
+          }
+        ])
+        .select()
+        .single();
+
+      if (error) {
+        throw new Error(error.message || 'Unable to post comment.');
+      }
+
+      return {
+        id: data.id,
+        author: data.author_name,
+        text: data.comment_text,
+        createdAt: new Date(data.created_at).toLocaleDateString(undefined, {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric'
+        })
+      };
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING & EVENT HANDLERS
+    // =========================================================================
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderGames() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const type = document.getElementById('category-filter').value;
+      const grid = document.getElementById('games-grid');
+
+      const filtered = GAMES.filter((game) => {
+        const matchesType = type === 'all' || game.type === type;
+        const matchesQuery =
+          !query ||
+          game.title.toLowerCase().includes(query) ||
+          game.summary.toLowerCase().includes(query);
+        return matchesType && matchesQuery;
+      });
+
+      grid.innerHTML = filtered
+        .map(
+          (game) => `
+          <article class="card">
+            <div>
+              <span class="badge">${escapeHtml(game.type)}</span>
+              <h2>${escapeHtml(game.title)}</h2>
+              <div class="meta">Rating: <strong>${escapeHtml(game.rating)}</strong> · ${escapeHtml(game.players)}</div>
+              <p>${escapeHtml(game.summary)}</p>
+            </div>
+            <button type="button" onclick="selectGameForComments('${escapeHtml(game.id)}')">
+              View / Post Comments
+            </button>
+          </article>
+        `
+        )
+        .join('');
+    }
+
+    function populateGameSelect() {
+      const select = document.getElementById('game-select');
+      select.innerHTML = GAMES.map(
+        (g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.title)} (${escapeHtml(g.type)})</option>`
+      ).join('');
+      select.value = activeGameId;
+    }
+
+    async function selectGameForComments(gameId) {
+      activeGameId = gameId;
+      document.getElementById('game-select').value = gameId;
+      await renderComments();
+      document.getElementById('comments-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function renderComments() {
+      const game = GAMES.find((g) => g.id === activeGameId) || GAMES[0];
+      document.getElementById('comments-heading').textContent = `Comments — ${game.title}`;
+      document.getElementById('storage-mode-note').textContent = supabaseClient
+        ? 'Connected to Supabase: comments are shared across devices.'
+        : 'Local preview mode: add your Supabase URL and Anon Key in index.html to enable cross-device sharing.';
+
+      const listEl = document.getElementById('comment-list');
+      listEl.innerHTML = '<p class="status-note">Loading comments...</p>';
+
+      const comments = await loadSharedComments(activeGameId);
+      if (!comments.length) {
+        listEl.innerHTML = '<p class="status-note">No comments yet for this game. Add the first one above.</p>';
+        return;
+      }
+
+      listEl.innerHTML = comments
+        .map(
+          (c) => `
+          <div class="comment-item">
+            <div class="comment-header">
+              <strong>${escapeHtml(c.author)}</strong>
+              <span class="status-note">${escapeHtml(c.createdAt)}</span>
+            </div>
+            <p style="margin:0;">${escapeHtml(c.text)}</p>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    document.getElementById('search-input').addEventListener('input', renderGames);
+    document.getElementById('category-filter').addEventListener('change', renderGames);
+    document.getElementById('game-select').addEventListener('change', async (e) => {
+      activeGameId = e.target.value;
+      await renderComments();
+    });
+
+    document.getElementById('comment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const authorEl = document.getElementById('comment-author');
+      const textEl = document.getElementById('comment-text');
+      const submitBtn = document.getElementById('comment-submit');
+
+      submitBtn.disabled = true;
+      try {
+        await saveSharedComment(activeGameId, authorEl.value, textEl.value);
+        authorEl.value = '';
+        textEl.value = '';
+        await renderComments();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    populateGameSelect();
+    renderGames();
+    renderComments();
+  </script>
+</body>
+</html>
